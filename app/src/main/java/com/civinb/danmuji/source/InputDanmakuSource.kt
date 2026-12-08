@@ -54,7 +54,7 @@ class InputDanmakuSource(
 
     private companion object {
         val LOGIN_EXPIRED_NOTICE: String get() =
-            tr("B 站登录已过期，当前按未登录获取弹幕（视频弹幕可能不完整，直播昵称会打码）。请到 设置 → B 站账号 重新扫码登录。", "Your Bilibili login has expired; danmaku are loaded as a guest (video danmaku may be incomplete, live usernames are masked). Go to Settings → Bilibili account to scan the QR code again.")
+            tr("B 站登录已过期，当前按未登录获取弹幕（视频弹幕可能不完整，直播昵称会打码）。请到 设置 → B 站账号 重新登录。", "Your Bilibili login has expired; danmaku are loaded as a guest (video danmaku may be incomplete, live usernames are masked). Go to Settings → Bilibili account to log in again.")
     }
 
     private fun system(text: String) = SourceEvent.Item(

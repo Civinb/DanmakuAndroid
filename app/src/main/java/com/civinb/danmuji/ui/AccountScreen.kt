@@ -1,6 +1,9 @@
 package com.civinb.danmuji.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -48,6 +51,8 @@ fun AccountScreen() {
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var qrState by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // 是否通过“点击登录”跳去了 B 站 App（此时不显示二维码）
+    var openedInApp by remember { mutableStateOf(false) }
 
     fun refreshAccount() {
         checking = true
@@ -63,15 +68,30 @@ fun AccountScreen() {
         }
     }
 
-    fun newQr() {
+    /**
+     * 生成新的登录码。openApp=true 时直接用系统打开登录网址（和扫码软件识别二维码后的做法相同，
+     * 系统会交给 B 站 App 显示确认页）；false 时显示二维码给其他设备扫。
+     */
+    fun newQr(openApp: Boolean) {
         busy = true
-        qrState = tr("正在生成二维码…", "Generating QR code…")
+        qrState = tr("正在获取登录链接…", "Getting login link…")
         scope.launch {
             try {
                 val code = login.generate()
                 qr = code
-                qrBitmap = QrImage.create(code.url)
-                qrState = tr("请用 B 站 App 扫码", "Scan with the Bilibili app")
+                openedInApp = openApp
+                if (openApp) {
+                    qrBitmap = null
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(code.url)))
+                        qrState = tr("请在 B 站 App 中确认登录", "Confirm the login in the Bilibili app")
+                    } catch (e: ActivityNotFoundException) {
+                        qrState = tr("没有可以打开登录链接的应用，请改用二维码", "No app can open the login link; use the QR code instead")
+                    }
+                } else {
+                    qrBitmap = QrImage.create(code.url)
+                    qrState = tr("请用 B 站 App 扫码", "Scan with the Bilibili app")
+                }
             } catch (e: Exception) {
                 qrState = tr("生成失败：${e.message}", "Failed to generate: ${e.message}")
             } finally {
@@ -89,10 +109,14 @@ fun AccountScreen() {
             delay(2_000)
             try {
                 when (login.poll(key)) {
-                    LoginApi.QrState.WAIT_SCAN -> qrState = tr("请用 B 站 App 扫码", "Scan with the Bilibili app")
+                    LoginApi.QrState.WAIT_SCAN -> qrState = if (openedInApp) {
+                        tr("请在 B 站 App 中确认登录", "Confirm the login in the Bilibili app")
+                    } else {
+                        tr("请用 B 站 App 扫码", "Scan with the Bilibili app")
+                    }
                     LoginApi.QrState.WAIT_CONFIRM -> qrState = tr("已扫码，请在 B 站 App 上点“确认登录”", "Scanned. Tap \"Confirm login\" in the Bilibili app")
                     LoginApi.QrState.EXPIRED -> {
-                        qrState = tr("二维码已过期，请刷新", "QR code expired, please refresh")
+                        qrState = tr("登录链接已过期，请重新点击", "Login link expired, please try again")
                         return@LaunchedEffect
                     }
                     LoginApi.QrState.SUCCESS -> {
@@ -125,8 +149,8 @@ fun AccountScreen() {
                 checking -> Text(tr("查询中…", "Checking…"))
                 accountError != null -> Text(accountError.orEmpty(), color = MaterialTheme.colorScheme.error)
                 a != null && a.isLogin -> Text(tr("已登录：${a.uname}（UID ${a.mid}）", "Logged in: ${a.uname} (UID ${a.mid})"))
-                loggedInLocally -> Text(tr("本地有登录凭证，但 B 站提示未登录（可能已过期），请退出后重新扫码", "Local credentials exist but Bilibili says not logged in (may have expired). Log out and scan again"), color = MaterialTheme.colorScheme.error)
-                login.isExpired() -> Text(tr("登录已过期，请重新扫码登录", "Login expired, please scan the QR code again"), color = MaterialTheme.colorScheme.error)
+                loggedInLocally -> Text(tr("本地有登录凭证，但 B 站提示未登录（可能已过期），请退出后重新登录", "Local credentials exist but Bilibili says not logged in (may have expired). Log out and log in again"), color = MaterialTheme.colorScheme.error)
+                login.isExpired() -> Text(tr("登录已过期，请重新登录", "Login expired, please log in again"), color = MaterialTheme.colorScheme.error)
                 else -> Text(tr("未登录", "Not logged in"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,12 +165,15 @@ fun AccountScreen() {
                     }) { Text(tr("退出登录", "Log out")) }
                 }
             }
-            HintText(tr("未登录时部分视频只能拿到一部分弹幕。只支持扫码登录，凭证加密保存在本机。", "Without login some videos only return part of the danmaku. Only QR login is supported; credentials are encrypted and stored on this device."))
+            HintText(tr("未登录时部分视频只能拿到一部分弹幕。登录凭证加密保存在本机。", "Without login some videos only return part of the danmaku. Credentials are encrypted and stored on this device."))
         }
 
         if (!loggedInLocally) {
-            SectionCard(tr("扫码登录", "QR login")) {
-                Button(onClick = { newQr() }, enabled = !busy) { Text(if (qr == null) tr("生成二维码", "Generate QR code") else tr("刷新二维码", "Refresh QR code")) }
+            SectionCard(tr("登录", "Log in")) {
+                Button(onClick = { newQr(openApp = true) }, enabled = !busy) { Text(tr("点击登录", "Tap to log in")) }
+                OutlinedButton(onClick = { newQr(openApp = false) }, enabled = !busy) {
+                    Text(if (qrBitmap == null) tr("显示二维码", "Show QR code") else tr("刷新二维码", "Refresh QR code"))
+                }
                 qrBitmap?.let { bmp ->
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -165,7 +192,7 @@ fun AccountScreen() {
                     }, enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { Text(tr("保存二维码到相册", "Save QR code to gallery")) }
                 }
                 if (qrState.isNotEmpty()) Text(qrState, color = MaterialTheme.colorScheme.primary)
-                HintText(tr("可保存到相册后用 B 站“扫一扫”从相册识别，或用另一台设备扫码。", "Save it to the gallery and use \"Scan\" in the Bilibili app to pick it from the gallery, or scan it with another device."))
+                HintText(tr("二维码可用另一台设备的 B 站 App 扫码。", "The QR code can be scanned with the Bilibili app on another device."))
             }
         }
     }
