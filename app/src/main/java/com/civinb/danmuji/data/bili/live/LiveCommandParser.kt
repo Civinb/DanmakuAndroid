@@ -101,8 +101,9 @@ object LiveCommandParser {
             val key = it.next()
             if (key.isEmpty()) continue
             val entry = emots.optJSONObject(key)
-            val unique = entry?.optString("emoticon_unique").orEmpty()
-            val url = entry?.optString("url").orEmpty()
+            // str() instead of optString(): on Android a JSON null would otherwise become the string "null"
+            val unique = entry?.str("emoticon_unique").orEmpty()
+            val url = entry?.str("url").orEmpty()
             if (unique.startsWith("emoji_") && url.isNotBlank()) {
                 faces[key] = toHttps(url)
             } else {

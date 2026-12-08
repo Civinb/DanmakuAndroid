@@ -12,11 +12,13 @@ import android.text.style.ReplacementSpan
  */
 class EmoteSpan(private val bitmap: Bitmap) : ReplacementSpan() {
 
-    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    // Reused across measure/draw calls to avoid allocations while danmaku scroll (main thread only).
+    private val metrics = Paint.FontMetricsInt()
     private val dst = RectF()
 
     override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
-        val m = paint.fontMetricsInt
+        val m = metrics
+        paint.getFontMetricsInt(m)
         if (fm != null) {
             // Keep the line height identical to plain text.
             fm.ascent = m.ascent
@@ -39,14 +41,20 @@ class EmoteSpan(private val bitmap: Bitmap) : ReplacementSpan() {
         bottom: Int,
         paint: Paint,
     ) {
-        val m = paint.fontMetricsInt
+        val m = metrics
+        paint.getFontMetricsInt(m)
         val h = m.descent - m.ascent
         val w = widthFor(h)
         val centerY = y + (m.ascent + m.descent) / 2f
         dst.set(x, centerY - h / 2f, x + w, centerY + h / 2f)
-        canvas.drawBitmap(bitmap, null, dst, bitmapPaint)
+        canvas.drawBitmap(bitmap, null, dst, BITMAP_PAINT)
     }
 
     private fun widthFor(height: Int): Int =
         if (bitmap.height <= 0) height else (height.toLong() * bitmap.width / bitmap.height).toInt()
+
+    private companion object {
+        /** One shared paint for all emote spans; it is never mutated. */
+        val BITMAP_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
+    }
 }

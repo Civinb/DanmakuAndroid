@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.LruCache
 import com.civinb.danmuji.data.bili.BiliHttp
 import com.civinb.danmuji.data.bili.await
+import com.civinb.danmuji.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,8 @@ class EmoteImageCache(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // At most one attempt per URL per retry interval, so this cannot flood the log.
+            DebugLog.log(TAG, "load failed: $url ($e)")
             null
         }
         if (bitmap == null) {
@@ -86,15 +89,16 @@ class EmoteImageCache(
         return bitmap
     }
 
-    private suspend fun download(url: String): Bitmap? {
+    /** Downloads and decodes; every failure throws with a reason so [load] can log it. */
+    private suspend fun download(url: String): Bitmap {
         val request = Request.Builder().url(url).header("User-Agent", BiliHttp.USER_AGENT).get().build()
         val bytes = client.newCall(request).await().use { resp ->
-            if (!resp.isSuccessful) return null
-            val body = resp.body ?: return null
-            if (body.contentLength() > MAX_DOWNLOAD_BYTES) return null
-            body.byteStream().use { readCapped(it) } ?: return null
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            val body = resp.body ?: throw IOException("empty body")
+            if (body.contentLength() > MAX_DOWNLOAD_BYTES) throw IOException("too large: ${body.contentLength()} bytes")
+            body.byteStream().use { readCapped(it) } ?: throw IOException("too large: > $MAX_DOWNLOAD_BYTES bytes")
         }
-        val bitmap = decode(bytes) ?: return null
+        val bitmap = decode(bytes) ?: throw IOException("cannot decode image (${bytes.size} bytes)")
         writeDisk(url, bytes)
         return bitmap
     }
@@ -141,6 +145,7 @@ class EmoteImageCache(
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private companion object {
+        const val TAG = "Emote"
         const val MEMORY_BYTES = 8 * 1024 * 1024
         const val MAX_DOWNLOAD_BYTES = 1024 * 1024
         const val MAX_SIDE_PX = 128

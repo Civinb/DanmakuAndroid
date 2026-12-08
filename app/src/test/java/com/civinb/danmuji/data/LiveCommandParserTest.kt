@@ -107,6 +107,14 @@ class LiveCommandParserTest {
         assertEquals(setOf("[x]", "[y]", "[z]"), r.roomTokens.toSet())
     }
 
+    /** Android's org.json returns "null" for optString on a JSON null; such an entry must not become a face. */
+    @Test
+    fun splitEmotesNullUrlIsRoom() {
+        val r = LiveCommandParser.splitEmotes(JSONObject("""{"[热]":{"emoticon_unique":"emoji_278","url":null}}"""))
+        assertEquals(emptyMap<String, String>(), r.faces)
+        assertEquals(listOf("[热]"), r.roomTokens)
+    }
+
     @Test
     fun splitEmotesProtocolRelativeUrl() {
         val r = LiveCommandParser.splitEmotes(JSONObject("""{"[热]":{"emoticon_unique":"emoji_278","url":"//a.hdslb.com/1.png"}}"""))
