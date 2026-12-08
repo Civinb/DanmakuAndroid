@@ -82,20 +82,25 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionCard(tr("必要权限", "Required permissions")) {
-            StatusRow(tr("悬浮窗权限", "Overlay permission"), overlayGranted, if (overlayGranted) null else tr("去授权", "Grant")) {
-                Permissions.open(context, Permissions.overlaySettingsIntent(context))
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                StatusRow(tr("通知权限", "Notifications"), notificationGranted, if (notificationGranted) null else tr("授权", "Allow")) {
-                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        // Hide the whole card once every permission it lists is granted (the notification row only exists on 13+).
+        val notificationRowShown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val allGranted = overlayGranted && (!notificationRowShown || notificationGranted) && listenerEnabled
+        if (!allGranted) {
+            SectionCard(tr("必要权限", "Required permissions")) {
+                StatusRow(tr("悬浮窗权限", "Overlay permission"), overlayGranted, if (overlayGranted) null else tr("去授权", "Grant")) {
+                    Permissions.open(context, Permissions.overlaySettingsIntent(context))
                 }
-            }
-            StatusRow(tr("通知使用权（视频自动同步需要）", "Notification access (needed for video auto sync)"), listenerEnabled, if (listenerEnabled) null else tr("去开启", "Enable")) {
-                Permissions.open(context, Permissions.notificationListenerSettingsIntent())
-            }
-            if (!listenerEnabled) {
-                HintText(tr("开关是灰色时：应用信息 → 右上角 ⋮ → 允许受限制的设置", "If the switch is grayed out: App info → ⋮ (top right) → Allow restricted settings"))
+                if (notificationRowShown) {
+                    StatusRow(tr("通知权限", "Notifications"), notificationGranted, if (notificationGranted) null else tr("授权", "Allow")) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                StatusRow(tr("通知使用权（视频自动同步需要）", "Notification access (needed for video auto sync)"), listenerEnabled, if (listenerEnabled) null else tr("去开启", "Enable")) {
+                    Permissions.open(context, Permissions.notificationListenerSettingsIntent())
+                }
+                if (!listenerEnabled) {
+                    HintText(tr("开关是灰色时：应用信息 → 右上角 ⋮ → 允许受限制的设置", "If the switch is grayed out: App info → ⋮ (top right) → Allow restricted settings"))
+                }
             }
         }
 
