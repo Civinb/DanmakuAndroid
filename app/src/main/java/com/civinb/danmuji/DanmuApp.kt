@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.os.SystemClock
 import android.util.Log
 import com.civinb.danmuji.data.bili.BiliClient
+import com.civinb.danmuji.overlay.emote.EmoteImageCache
 import com.civinb.danmuji.settings.FilterRepository
 import com.civinb.danmuji.settings.SettingsRepository
 import com.civinb.danmuji.update.UpdateManager
@@ -16,6 +17,7 @@ import com.civinb.danmuji.video.MediaRemote
 import com.civinb.danmuji.video.MediaSessionReader
 import com.civinb.danmuji.video.VideoSync
 import com.civinb.danmuji.util.tr
+import java.io.File
 
 class DanmuApp : Application() {
 
@@ -33,6 +35,8 @@ class DanmuApp : Application() {
         private set
     lateinit var mediaRemote: MediaRemote
         private set
+    lateinit var emoteImages: EmoteImageCache
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -41,6 +45,7 @@ class DanmuApp : Application() {
         settingsRepository = SettingsRepository(this)
         filterRepository = FilterRepository(this)
         bili = BiliClient(this)
+        emoteImages = EmoteImageCache(bili.http.client, File(cacheDir, "emotes"))
         network = NetworkMonitor(this)
         val sessionReader = MediaSessionReader(this)
         videoSync = VideoSync(reader = { sessionReader.read() }, now = { SystemClock.elapsedRealtime() })

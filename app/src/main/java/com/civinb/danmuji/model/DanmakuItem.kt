@@ -17,7 +17,9 @@ enum class DanmakuKind { DANMAKU, SUPER_CHAT, GIFT, ENTER, SYSTEM }
  * @param price       醒目留言金额（元）/ 礼物总价等，按 kind 解释
  * @param repeatCount 合并重复弹幕后的次数（显示 ×N）
  * @param emoteOnly   整条弹幕就是一个直播间表情（大表情），text 只是表情名
- * @param emoteTokens 文字中出现的直播间表情占位符，如 "[热]"、"[dog]"（来自 B 站下发的 emots 表，不是 Unicode emoji）
+ * @param emoteTokens room-emote placeholders in the text (from Bilibili's emots table, not Unicode emoji);
+ *                    yellow-face emotes are NOT included here, see [emoteFaces]
+ * @param emoteFaces  yellow-face placeholder (e.g. "[热]") -> https image URL; rendered as inline images
  */
 data class DanmakuItem(
     val id: Long,
@@ -33,6 +35,7 @@ data class DanmakuItem(
     val repeatCount: Int = 1,
     val emoteOnly: Boolean = false,
     val emoteTokens: List<String> = emptyList(),
+    val emoteFaces: Map<String, String> = emptyMap(),
 )
 
 object DanmakuIds {

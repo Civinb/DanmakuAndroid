@@ -25,6 +25,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.civinb.danmuji.DanmuApp
 import com.civinb.danmuji.R
 import com.civinb.danmuji.model.DanmakuItem
 import com.civinb.danmuji.model.DanmakuKind
@@ -152,7 +153,7 @@ class FloatingWindowController(
         },
     )
 
-    private val adapter = DanmakuAdapter()
+    private val adapter = DanmakuAdapter((context.applicationContext as DanmuApp).emoteImages)
     private var followLatest = true
     private var unseenCount = 0
     private var userDragging = false
@@ -349,6 +350,7 @@ class FloatingWindowController(
 
     fun destroy() {
         destroyed = true
+        adapter.release()
         panelView.removeCallbacks(hideActionBar)
         blackoutLayer.onHidden()
         detach(blackoutLayer.view)

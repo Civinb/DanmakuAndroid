@@ -87,6 +87,7 @@ class LiveRoomApi(private val http: BiliHttp, private val auth: BiliAuth) {
                 val o = room.optJSONObject(i) ?: continue
                 val text = if (o.isNull("text")) "" else o.optString("text")
                 if (text.isBlank()) continue
+                val emotes = LiveCommandParser.splitEmotes(o.optJSONObject("emots"))
                 add(
                     DanmakuItem(
                         id = DanmakuIds.next(),
@@ -96,7 +97,8 @@ class LiveRoomApi(private val http: BiliHttp, private val auth: BiliAuth) {
                         userId = o.optLong("uid"),
                         emoteOnly = o.optInt("dm_type") == 1 ||
                             o.optJSONObject("emoticon")?.optString("emoticon_unique").isNullOrEmpty().not(),
-                        emoteTokens = LiveCommandParser.emoteKeys(o.optJSONObject("emots")),
+                        emoteTokens = emotes.roomTokens,
+                        emoteFaces = emotes.faces,
                     ),
                 )
             }

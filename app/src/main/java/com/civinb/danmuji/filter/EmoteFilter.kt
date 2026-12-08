@@ -3,10 +3,12 @@ package com.civinb.danmuji.filter
 import com.civinb.danmuji.model.DanmakuItem
 
 /**
- * “隐藏直播间表情”：
- *  - 整条弹幕就是一个大表情 → 整条不显示；
- *  - 文字里夹着 B 站表情占位符（如 "[热]"）→ 去掉占位符，剩下的文字照常显示；去掉后为空则整条不显示。
- * 只处理 B 站下发的表情表里的占位符，用户自己打的方括号文字和 Unicode emoji 不受影响。
+ * "Hide live-room emotes":
+ *  - the whole danmaku is one big sticker -> drop it;
+ *  - room-emote placeholders in the text ([DanmakuItem.emoteTokens], e.g. "[哈哈]") -> remove them and keep
+ *    the rest; drop the danmaku if nothing is left.
+ * Yellow faces ([DanmakuItem.emoteFaces], e.g. "[热]") are never removed; the overlay renders them as images.
+ * Only placeholders from Bilibili's emots table are touched; user-typed brackets and Unicode emoji are kept.
  */
 object EmoteFilter {
 

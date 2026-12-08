@@ -11,12 +11,15 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.civinb.danmuji.model.DanmakuItem
 import com.civinb.danmuji.model.DanmakuKind
+import com.civinb.danmuji.overlay.emote.EmoteImageCache
+import com.civinb.danmuji.overlay.emote.EmoteSpan
+import com.civinb.danmuji.overlay.emote.EmoteText
 import com.civinb.danmuji.util.tr
 
 /**
  * 弹幕列表适配器。只做追加和从头部裁剪，不做 DiffUtil（弹幕只增不改，DiffUtil 反而浪费）。
  */
-class DanmakuAdapter : RecyclerView.Adapter<DanmakuAdapter.Holder>() {
+class DanmakuAdapter(private val emotes: EmoteImageCache) : RecyclerView.Adapter<DanmakuAdapter.Holder>() {
 
     data class Style(
         val textSizeSp: Float = 14f,
@@ -30,6 +33,22 @@ class DanmakuAdapter : RecyclerView.Adapter<DanmakuAdapter.Holder>() {
 
     private val items = ArrayList<DanmakuItem>()
     private var style = Style()
+
+    /** Once a yellow-face image has loaded, re-bind only the rows that show it. */
+    private val onEmoteLoaded: (String) -> Unit = { url ->
+        for (i in items.indices) {
+            if (url in items[i].emoteFaces.values) notifyItemChanged(i)
+        }
+    }
+
+    init {
+        emotes.addListener(onEmoteLoaded)
+    }
+
+    /** Unregisters from the app-wide emote cache; call when the overlay is destroyed. */
+    fun release() {
+        emotes.removeListener(onEmoteLoaded)
+    }
 
     /** 长按某条弹幕的回调（悬浮窗据此弹出“屏蔽此用户 / 屏蔽这句”） */
     var onItemLongClick: ((DanmakuItem) -> Unit)? = null
@@ -141,12 +160,22 @@ class DanmakuAdapter : RecyclerView.Adapter<DanmakuAdapter.Holder>() {
         when (item.kind) {
             DanmakuKind.ENTER -> sb.appendColored(item.text, COLOR_ENTER)
             DanmakuKind.SYSTEM -> sb.appendColored(item.text, COLOR_SYSTEM)
-            else -> sb.append(item.text)
+            else -> appendWithFaces(sb, item)
         }
         if (item.repeatCount > 1) {
             sb.appendColored("  ×${item.repeatCount}", COLOR_REPEAT)
         }
         return sb
+    }
+
+    /** Appends the text; yellow faces whose image is ready become images, the rest stay as text until loaded. */
+    private fun appendWithFaces(sb: SpannableStringBuilder, item: DanmakuItem) {
+        val base = sb.length
+        sb.append(item.text)
+        for (face in EmoteText.findFaces(item.text, item.emoteFaces)) {
+            val bitmap = emotes.getOrLoad(face.url) ?: continue
+            sb.setSpan(EmoteSpan(bitmap), base + face.start, base + face.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
     }
 
     private fun SpannableStringBuilder.appendColored(text: String, color: Int) {

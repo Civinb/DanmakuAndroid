@@ -63,6 +63,7 @@ object LiveCommandParser {
         val emoteOnly = (meta?.optInt(12) ?: 0) == 1 ||
             extra?.optInt("dm_type") == 1 ||
             meta?.let { objectAt(it, 13) }?.str("emoticon_unique").isNullOrEmpty().not()
+        val emotes = splitEmotes(extra?.optJSONObject("emots"))
 
         return DanmakuItem(
             id = DanmakuIds.next(),
@@ -73,20 +74,49 @@ object LiveCommandParser {
             color = meta?.optInt(3, 0xFFFFFF) ?: 0xFFFFFF,
             timestampMs = meta?.optLong(4)?.takeIf { it > 0 } ?: System.currentTimeMillis(),
             emoteOnly = emoteOnly,
-            emoteTokens = emoteKeys(extra?.optJSONObject("emots")),
+            emoteTokens = emotes.roomTokens,
+            emoteFaces = emotes.faces,
         )
     }
 
-    /** B 站下发的 emots 表的键，即文字里的表情占位符（如 "[热]"）。 */
-    fun emoteKeys(emots: JSONObject?): List<String> {
-        emots ?: return emptyList()
-        val out = ArrayList<String>()
+    /** Inline emotes of one danmaku, split by kind. */
+    data class ParsedEmotes(
+        /** Yellow-face placeholder -> https image URL. */
+        val faces: Map<String, String>,
+        /** Room-emote placeholders (controlled by the "hide live-room emotes" setting). */
+        val roomTokens: List<String>,
+    )
+
+    /**
+     * Splits Bilibili's emots table (placeholder -> emote info).
+     * Only entries whose emoticon_unique starts with "emoji_" and that carry a URL count as yellow faces;
+     * anything else (room_/official_/upower_/empty/unknown/malformed) is treated as a room emote.
+     */
+    fun splitEmotes(emots: JSONObject?): ParsedEmotes {
+        emots ?: return ParsedEmotes(emptyMap(), emptyList())
+        val faces = LinkedHashMap<String, String>()
+        val room = ArrayList<String>()
         val it = emots.keys()
         while (it.hasNext()) {
-            val k = it.next()
-            if (k.isNotEmpty()) out += k
+            val key = it.next()
+            if (key.isEmpty()) continue
+            val entry = emots.optJSONObject(key)
+            val unique = entry?.optString("emoticon_unique").orEmpty()
+            val url = entry?.optString("url").orEmpty()
+            if (unique.startsWith("emoji_") && url.isNotBlank()) {
+                faces[key] = toHttps(url)
+            } else {
+                room += key
+            }
         }
-        return out
+        return ParsedEmotes(faces, room)
+    }
+
+    /** Android 9+ blocks cleartext HTTP by default, so emote URLs are upgraded to https. */
+    private fun toHttps(url: String): String = when {
+        url.startsWith("http://") -> "https://" + url.removePrefix("http://")
+        url.startsWith("//") -> "https:$url"
+        else -> url
     }
 
     /** 数组元素可能是 JSON 对象，也可能是 JSON 字符串（blivedm 注释：Union[dict, str]）。 */
