@@ -29,6 +29,23 @@ class LinkParserTest {
     )
 
     @Test
+    fun liveShareTextWithBili2233ShortLink() {
+        val shares = listOf(
+            "和pakoyoi一起度过！" to "wnEFaNn",
+            "和pakoyoi一起度过！" to "j9oOFXt",
+            "沉浸式体验人狼村二周目..." to "GMrC4b1",
+        )
+        for ((title, code) in shares) {
+            val url = "https://bili2233.cn/$code"
+            assertEquals(LinkTarget.NeedsRedirect(url), LinkParser.parse("【$title-bilibili直播】 $url"))
+        }
+    }
+
+    @Test
+    fun shortLinkWithLookalikeHostIsInvalid() =
+        assertTrue(LinkParser.parse("https://notbili2233.cn/wnEFaNn") is LinkTarget.Invalid)
+
+    @Test
     fun videoBv() = assertEquals(
         LinkTarget.Video("BV1GJ411x7h7", null, 2),
         LinkParser.parse("https://www.bilibili.com/video/BV1GJ411x7h7/?p=2"),
